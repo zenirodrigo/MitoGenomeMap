@@ -2,13 +2,11 @@
 
 **Circular mitochondrial genome visualization from MitoHiFi and other annotated mitogenomes.**
 
-![Version](https://img.shields.io/badge/version-3.0.0-83B5D2) ![Python](https://img.shields.io/badge/Python-3.10%2B-8FC7A3)
+![Version](https://img.shields.io/badge/version-4.0.0-83B5D2) ![Python](https://img.shields.io/badge/Python-3.10%2B-8FC7A3)
 
 MitoGenomeMap is a lightweight Python visualization tool for producing circular mitochondrial genome maps with strand-specific gene tracks, nucleotide composition profiles and an explanatory legend. It runs locally, including on headless Linux servers, and exports editable vector graphics and high-resolution raster images.
 
-![Four-track circular map schematic](assets/demo.svg)
-
-*Figure 1. Schematic based on the synthetic example. For the full Python-rendered figure, run the quick demonstration below or download the demo artifact from the repository’s [Actions](https://github.com/zenirodrigo/MitoGenomeMap/actions) page. Sequence and feature positions are artificial, not biological data.*
+**Version 4.0.0** introduces directional gene arrows and radial labels. Run the quick demonstration below or download the rendered demo from [GitHub Actions](https://github.com/zenirodrigo/MitoGenomeMap/actions). The previous [v3 schematic](assets/demo.svg) remains available for comparison.
 
 ## Features
 
@@ -16,7 +14,8 @@ MitoGenomeMap is a lightweight Python visualization tool for producing circular 
 - Alternative input: a nucleotide FASTA and a tab-separated annotation table.
 - Separate forward (+) and reverse (−) gene tracks.
 - Distinct colors for CDS, tRNA, rRNA and annotated control regions.
-- Curved label leaders, compact rRNA labels and a four-track legend.
+- Thick curved directional gene arrows, radial color-coded labels with angular spacing, and a compact four-track legend.
+- Filled GC content and GC skew tracks and an internal coordinate scale.
 - GC content and GC skew calculated directly from the input sequence.
 - Configurable composition window, species label, output prefix and PNG resolution.
 - PDF and SVG vector output, plus 600 DPI PNG by default.
@@ -137,15 +136,15 @@ The coordinate scale is shown in kilobases. The four data tracks, from outermost
 | --- | --- |
 | 1. Forward strand (+) | Features in the orientation of the supplied sequence |
 | 2. Reverse strand (−) | Features in the opposite orientation |
-| 3. GC content | Gray bars show deviation from the genome-wide GC fraction |
+| 3. GC content | Gray filled sectors show deviation from the genome-wide GC fraction |
 | 4. GC skew | Green: positive (G > C); purple: negative (C > G) |
 
 The two gene tracks share a pastel palette: blue = protein-coding genes; green = tRNAs; purple = rRNAs; orange = annotated control region. Strand is relative to the input sequence, not automatically assigned to heavy/light strands. Control regions are displayed on the annotated strand for graphical consistency; they are not protein-coding genes.
 
 For each non-overlapping window (100 bp by default):
 
-- **GC content** = (G + C) / (A + T + G + C). The genome-wide GC fraction is subtracted for plotting; outward bars are above the mean and inward bars are below it.
-- **GC skew** = (G − C) / (G + C). Outward bars are positive and inward bars negative. Windows without G or C have undefined skew and are omitted.
+- **GC content** = (G + C) / (A + T + G + C). The genome-wide GC fraction is subtracted for plotting; outward sectors are above the mean and inward sectors are below it.
+- **GC skew** = (G − C) / (G + C). Outward sectors are positive and inward sectors negative. Windows without G or C have undefined skew and are omitted.
 
 Ambiguous bases are excluded from the GC-content denominator. The last window may be shorter than the chosen window size. These measures describe sequence composition, not read depth, gene expression or experimental evidence of circularity.
 
