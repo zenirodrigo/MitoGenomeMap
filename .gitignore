@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+results/
+02_mito_annotation/
+mitohifi_results/
+*.bam
+*.fastq*
+*.fa
+*.fasta
+*.gb
+*.gbk
+*.gbff
+*.tsv
+!examples/synthetic.gb
+!examples/synthetic.fasta
+!examples/synthetic.tsv

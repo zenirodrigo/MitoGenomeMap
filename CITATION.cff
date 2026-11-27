@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use MitoGenomeMap, please cite this software repository."
+title: MitoGenomeMap
+type: software
+version: 3.0.0
+authors:
+  - family-names: dos Santos
+    given-names: Rodrigo Zeni
+repository-code: https://github.com/zenirodrigo/MitoGenomeMap
+license: MIT
+abstract: "Circular visualization of annotated mitochondrial genome sequences with strand-specific features, GC content and GC skew."
+keywords:
+  - mitochondrial genome
+  - mitogenome
+  - genome visualization
+  - bioinformatics
