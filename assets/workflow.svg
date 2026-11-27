@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="650" viewBox="0 0 840 650" role="img" aria-labelledby="title desc">
+<title id="title">Workflow from MitoHiFi to MitoGenomeMap</title>
+<desc id="desc">HiFi reads or assembled contigs are processed by MitoHiFi. The annotated GenBank is the required input for MitoGenomeMap in this workflow; the matching FASTA is optional for exact sequence comparison. The visualization tool exports PDF, SVG and PNG.</desc>
+<rect width="840" height="650" rx="16" fill="#ffffff"/>
+<g font-family="Arial, Helvetica, sans-serif" text-anchor="middle" fill="#263746">
+<text x="420" y="42" font-size="23" font-weight="bold">Workflow with MitoHiFi</text>
+<g stroke="#627484" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M420 135 V168"/><path d="M420 241 V265 Q420 275 410 275 H215 Q205 275 205 285 V303"/>
+<path d="M420 241 V265 Q420 275 430 275 H625 Q635 275 635 285 V303"/>
+<path d="M205 392 V421 Q205 431 215 431 H318 Q328 431 328 441 V457"/>
+<path d="M635 392 V421 Q635 431 625 431 H522 Q512 431 512 441 V457" stroke-dasharray="6 6"/>
+<path d="M420 531 V564"/>
+</g>
+<g fill="#627484">
+<path d="M414 162 L420 172 L426 162 Z"/><path d="M199 297 L205 307 L211 297 Z"/><path d="M629 297 L635 307 L641 297 Z"/>
+<path d="M322 451 L328 461 L334 451 Z"/><path d="M506 451 L512 461 L518 451 Z"/><path d="M414 558 L420 568 L426 558 Z"/>
+</g>
+<rect x="210" y="65" width="420" height="70" rx="15" fill="#eef2f6" stroke="#b5c3cf"/>
+<text x="420" y="94" font-size="19" font-weight="bold">PacBio HiFi reads</text>
+<text x="420" y="118" font-size="16">or assembled contigs</text>
+<rect x="270" y="172" width="300" height="69" rx="15" fill="#e9e2f5" stroke="#aa97c9"/>
+<text x="420" y="200" font-size="22" font-weight="bold">MitoHiFi</text>
+<text x="420" y="223" font-size="15">Assembly and annotation</text>
+<rect x="30" y="307" width="350" height="85" rx="15" fill="#e0edf5" stroke="#8db4cb"/>
+<text x="205" y="333" font-size="18" font-weight="bold">Annotated GenBank</text>
+<text x="205" y="355" font-size="15" font-family="monospace">final_mitogenome.gb</text>
+<text x="205" y="377" font-size="14" fill="#425c6e">Sequence and gene features</text>
+<rect x="460" y="307" width="350" height="85" rx="15" fill="#eef2f6" stroke="#b5c3cf"/>
+<text x="635" y="333" font-size="18" font-weight="bold">Matching FASTA</text>
+<text x="635" y="355" font-size="15" font-family="monospace">final_mitogenome.fasta</text>
+<text x="635" y="377" font-size="14" fill="#425c6e">Optional sequence consistency check</text>
+<rect x="249" y="461" width="342" height="70" rx="15" fill="#deefe3" stroke="#8eb89b"/>
+<text x="420" y="490" font-size="22" font-weight="bold">MitoGenomeMap</text>
+<text x="420" y="513" font-size="15">Circular genome visualization</text>
+<rect x="249" y="568" width="342" height="55" rx="15" fill="#f7ead5" stroke="#d4b47f"/>
+<text x="420" y="601" font-size="20" font-weight="bold">PDF · SVG · PNG</text>
+<text x="420" y="643" font-size="13" fill="#536575">Dashed arrow = optional FASTA input</text>
+</g></svg>
