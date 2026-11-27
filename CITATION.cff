@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use MitoGenomeMap, please cite this software repository."
 title: MitoGenomeMap
 type: software
-version: 3.0.0
+version: 4.0.0
 authors:
   - family-names: dos Santos
     given-names: Rodrigo Zeni
