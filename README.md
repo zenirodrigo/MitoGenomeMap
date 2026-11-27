@@ -38,15 +38,9 @@ On an existing Conda environment, the dependencies can instead be installed with
 
 ## Workflow with MitoHiFi
 
-```mermaid
-flowchart TD
-    A[HiFi reads or assembled contigs] --> B[MitoHiFi]
-    B --> C[Annotated final mitogenome GenBank]
-    B --> D[Final mitogenome FASTA]
-    C --> E[MitoGenomeMap]
-    D -. Optional sequence verification .-> E
-    E --> F[PDF / SVG / PNG]
-```
+![Workflow from MitoHiFi to MitoGenomeMap](assets/workflow.svg)
+
+*The GenBank file is sufficient for visualization. The dashed arrow represents an optional matching FASTA for exact sequence comparison.*
 
 [MitoHiFi](https://github.com/marcelauliano/MitoHiFi) is a separate pipeline for mitochondrial genome assembly from PacBio HiFi reads or assembled contigs. Its published workflow outputs a selected mitochondrial sequence (`final_mitogenome.fasta`) and corresponding annotated GenBank file (`final_mitogenome.gb`). The exact folder depends on the MitoHiFi run and version. MitoGenomeMap is a downstream visualization tool; it does not run MitoHiFi or replace assembly or annotation.
 
