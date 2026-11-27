@@ -131,216 +131,95 @@ for row in rows:
 
 print('Features:', Counter(x[1] for x in features))
 
-# -----------------------------
-# Geometry helpers
-# -----------------------------
-def theta(pos):
-    return 90.0 - 360.0 * pos / L
+# V4: angular labels and directional, curved gene glyphs.
+from matplotlib.colors import to_rgb
 
-def polar_to_xy(pos, radius):
-    ang = math.radians(theta(pos))
-    return np.array([radius * math.cos(ang), radius * math.sin(ang)])
+def xy(pos, radius):
+    t = 2*np.pi*np.asarray(pos)/L
+    return np.stack((radius*np.sin(t), radius*np.cos(t)), axis=-1)
 
-def feature_midpoint(start, end):
-    return (start + end) / 2.0
+def dark(c):
+    return tuple(np.asarray(to_rgb(c))*.62)
 
-def distribute(values, low, high, min_gap):
-    """Monotonic spacing with limited displacement to reduce leader crossings."""
-    vals = np.array(sorted(values), dtype=float)
-    placed = vals.copy()
-    if len(placed) == 0:
-        return placed
-    placed[0] = max(placed[0], low)
-    for i in range(1, len(placed)):
-        placed[i] = max(placed[i], placed[i-1] + min_gap)
-    overflow = placed[-1] - high
-    if overflow > 0:
-        placed -= overflow
-    for i in range(len(placed)-2, -1, -1):
-        placed[i] = min(placed[i], placed[i+1] - min_gap)
-    underflow = low - placed[0]
-    if underflow > 0:
-        placed += underflow
-    return placed
+COLORS.update({'CDS':'#739BCB','tRNA':'#77B9A0','rRNA':'#B399CD','D-loop':'#E8B66D'})
+fig = plt.figure(figsize=(12, 12.5), facecolor='white')
+ax = fig.add_axes([.025,.19,.95,.79], aspect='equal')
+ax.set(xlim=(-1.67,1.67), ylim=(-1.67,1.67)); ax.axis('off')
+R_FWD,R_REV,R_GC,R_SKEW = 1.02,.82,.60,.45
+W = .17
+for r in (R_FWD,R_REV):
+    ax.add_patch(Wedge((0,0),r+W/2,0,360,width=W,fc='#F2F4F6',ec='#DCE1E5',lw=.65,zorder=0))
+for r in (R_GC,R_SKEW):
+    ax.add_patch(Circle((0,0),r,fc='none',ec='#B9C1C9',lw=.7,zorder=2))
 
-# -----------------------------
-# Figure canvas
-# -----------------------------
-fig = plt.figure(figsize=(14.5, 14.5), facecolor='white')
-ax = fig.add_axes([0.03, 0.30, 0.94, 0.66])
-ax.set_aspect('equal')
-ax.axis('off')
-ax.set_xlim(-1.82, 1.82)
-ax.set_ylim(-1.27, 1.27)
+def gene_shape(s,e,r,strand,typ):
+    # Keep all geometry within annotated coordinates. Small RNAs use short arrowheads.
+    span=e-s; head=min(span*.45,L*.013); lo=r-W/2; hi=r+W/2
+    if typ=='D-loop':
+        ax.add_patch(Wedge((0,0),hi,90-360*e/L,90-360*s/L,width=W,fc=COLORS[typ],ec='white',lw=.75,joinstyle='round',zorder=4)); return
+    tail,neck,tip=(s,e-head,e) if strand=='+' else (e,s+head,s)
+    a=np.linspace(tail,neck,max(5,int(span/L*500)))
+    points=np.vstack((xy(a,hi),xy(tip,r),xy(a[::-1],lo)))
+    ax.add_patch(plt.Polygon(points,closed=True,fc=COLORS[typ],ec='white',lw=.75,joinstyle='round',zorder=4))
 
-# Radii (outer to inner)
-R_FWD = 1.03
-R_REV = 0.865
-R_GC = 0.635
-R_SKEW = 0.405
-W_GENE = 0.105
-W_CENTER = 0.012
+# Non-overlapping windows drawn as filled arcs, without interpolating or smoothing.
+valid=sum(seq.count(b) for b in 'ACGT')
+if not valid: raise ValueError('No A/C/G/T found in FASTA sequence.')
+mean_gc=(seq.count('G')+seq.count('C'))/valid
+for s in range(0,L,args.window):
+    e=min(L,s+args.window); w=seq[s:e]; g,c=w.count('G'),w.count('C'); n=sum(w.count(b) for b in 'ACGT')
+    def area(r,v,color):
+        if abs(v)<1e-12: return
+        a,b=sorted((r,r+v))
+        ax.add_patch(Wedge((0,0),b,90-360*e/L,90-360*s/L,width=b-a,fc=color,ec='none',zorder=1))
+    if n: area(R_GC,.23*((g+c)/n-mean_gc),GRAY)
+    if g+c: area(R_SKEW,.12*(g-c)/(g+c),POS if g>=c else NEG)
 
-# Background track rings (soft)
-for r, lw, col in [
-    (R_FWD, 1.0, GRID_DARK),
-    (R_REV, 1.0, GRID_DARK),
-    (R_GC, 0.85, GRID),
-    (R_SKEW, 0.85, GRID),
-]:
-    ax.add_patch(Circle((0, 0), r + (W_GENE/2 if r in (R_FWD, R_REV) else 0),
-                        fill=False, ec=col, lw=lw, zorder=0))
+# Inner coordinate scale is isolated from gene labels.
+step=max(1, int(10**math.floor(math.log10(L/8))))
+step=min((step,2*step,5*step,10*step),key=lambda x:abs(L/x-8))
+for p in range(0,L,step):
+    if p and L-p < step*.55: continue
+    a,b=xy(p,.325),xy(p,.345)
+    ax.plot(*np.array([a,b]).T,c='#89929A',lw=.8)
+    ax.text(*xy(p,.30),f'{p/1000:g} kb',ha='center',va='center',fontsize=7.5,color=SUBTLE)
 
-# Main gene wedges
-labels = {-1: [], 1: []}
-for name, ftype, start, end, strand in features:
-    r = R_FWD if strand == '+' else R_REV
-    mid = feature_midpoint(start, end)
-    wedge = Wedge(
-        (0, 0), r + W_GENE/2, theta(end), theta(start), width=W_GENE,
-        facecolor=COLORS[ftype], edgecolor='white', lw=0.55, zorder=3,
-        joinstyle='round', antialiased=True
-    )
-    ax.add_patch(wedge)
+# Circular collision avoidance: cut at largest label-free gap, then spread nearby angles.
+items=[]
+for name,typ,s,e,strand in features:
+    r=R_FWD if strand=='+' else R_REV
+    gene_shape(s,e,r,strand,typ)
+    name=name.replace(' ribosomal RNA',' rRNA')
+    items.append(((s+e)/2,name,typ,r))
+items.sort(); positions=np.array([x[0] for x in items]); gaps=np.diff(np.r_[positions,positions[0]+L]); cut=(int(np.argmax(gaps))+1)%len(items)
+items=items[cut:]+items[:cut]; start=items[0][0]; natural=np.array([(x[0]-start)%L for x in items]); placed=natural.copy()
+spacing=min(L*4.4/360,L*.90/max(1,len(items)))
+for _ in range(100):
+    for j in range(1,len(placed)):
+        d=spacing-(placed[j]-placed[j-1])
+        if d>0: placed[j-1]-=d/2; placed[j]+=d/2
+    d=spacing-(placed[0]+L-placed[-1])
+    if d>0: placed[0]+=d/2; placed[-1]-=d/2
+for (p,name,typ,r),q in zip(items,placed+start):
+    a,b,c=xy(p,r+W/2),xy(p,1.13),xy(q,1.25)
+    ax.plot(*np.array([a,b,c]).T,c=dark(COLORS[typ]),lw=.85,alpha=.85,zorder=3)
+    x,y=xy(q,1.27); angle=90-360*(q%L)/L
+    flip=90<angle%360<270
+    ax.text(x,y,name,rotation=angle+180 if flip else angle,rotation_mode='anchor',ha='right' if flip else 'left',va='center',fontsize=10.5 if len(items)<=45 else 8.5,color=dark(COLORS[typ]),fontweight='medium',clip_on=False,zorder=5)
 
-    # subtle highlight line at outer boundary for smoothness
-    ax.add_patch(Wedge(
-        (0, 0), r + W_GENE/2, theta(end), theta(start), width=0.007,
-        facecolor='white', edgecolor='none', alpha=0.35, zorder=4
-    ))
+ax.text(0,.085,species,ha='center',va='center',fontsize=min(17,245/max(1,len(species))),fontstyle='italic',fontweight='bold',color=TEXT)
+ax.text(0,-.01,f'{L:,} bp',ha='center',va='center',fontsize=17,fontweight='bold',color=TEXT)
+ax.text(0,-.095,f'GC {mean_gc:.2%}',ha='center',va='center',fontsize=11,color=SUBTLE)
 
-    if ftype == 'rRNA':
-        name = name.replace(' ribosomal RNA', ' rRNA')
-    anchor = polar_to_xy(mid, r + W_GENE/2)
-    labels[1 if anchor[0] >= 0 else -1].append((anchor, name, ftype, start, end, strand))
-
-# Composition tracks
-valid = sum(seq.count(b) for b in 'ACGT')
-if not valid:
-    raise ValueError('No A/C/G/T found in FASTA sequence.')
-mean_gc = (seq.count('G') + seq.count('C')) / valid
-
-for i in range(0, L, args.window):
-    w = seq[i:i + args.window]
-    n = sum(w.count(b) for b in 'ACGT')
-    g = w.count('G')
-    c = w.count('C')
-    mid = i + len(w) / 2.0
-
-    if n:
-        value = (g + c) / n
-        scale = 0.17
-        r0 = R_GC
-        r1 = r0 + scale * (value - mean_gc)
-        p0 = polar_to_xy(mid, r0)
-        p1 = polar_to_xy(mid, r1)
-        ax.plot([p0[0], p1[0]], [p0[1], p1[1]], color=GRAY, lw=1.35, zorder=2)
-
-    if (g + c) > 0:
-        skew = (g - c) / (g + c)
-        scale = 0.11
-        r0 = R_SKEW
-        r1 = r0 + scale * skew
-        p0 = polar_to_xy(mid, r0)
-        p1 = polar_to_xy(mid, r1)
-        ax.plot([p0[0], p1[0]], [p0[1], p1[1]], color=POS if skew >= 0 else NEG, lw=1.35, zorder=2)
-
-# Scale ticks
-for pos in range(0, L, 2000):
-    p0 = polar_to_xy(pos, R_FWD + W_GENE/2 + 0.008)
-    p1 = polar_to_xy(pos, R_FWD + W_GENE/2 + 0.033)
-    ax.plot([p0[0], p1[0]], [p0[1], p1[1]], color='#333333', lw=0.8, zorder=5)
-    tx = polar_to_xy(pos, R_FWD + W_GENE/2 + 0.058)
-    ax.text(tx[0], tx[1], f'{pos//1000} kb', ha='center', va='center', fontsize=8.5, color=TEXT)
-
-# Center white disk for readability
-ax.add_patch(Circle((0, 0), 0.235, fc='white', ec='none', zorder=1))
-ax.text(0, 0.085, species, ha='center', va='center',
-        fontsize=min(17, 300/max(len(species),1)), fontstyle='italic', color=TEXT)
-ax.text(0, -0.005, f'{L:,} bp', ha='center', va='center', fontsize=18, color=TEXT)
-ax.text(0, -0.105, rec.id, ha='center', va='center', fontsize=11.5, color=SUBTLE)
-
-# Label placement / leader lines
-x_text = 1.58
-x_mid = 1.28
-label_font = 11
-for side, items in labels.items():
-    # sort by y coordinate
-    items = sorted(items, key=lambda x: polar_to_xy((x[3]+x[4])/2, 1.15)[1])
-    target_ys = [polar_to_xy((pt[3]+pt[4])/2, 1.15)[1] for pt in items]
-    y_positions = distribute(target_ys, low=-1.08, high=1.08, min_gap=min(0.085, 2.16/max(1,len(items)-1)))
-
-    for y, (anchor, name, ftype, start, end, strand) in zip(y_positions, items):
-        sign = 1 if side == 1 else -1
-        x1, y1 = anchor
-        x2 = sign * x_mid
-        x3 = sign * x_text
-
-        # soft rounded leader line in 3 segments
-        outer = polar_to_xy((start+end)/2, 1.15)
-        ax.plot([x1, outer[0]], [y1, outer[1]], color=LEADER, lw=.65, zorder=1)
-        path = MplPath([tuple(outer), (sign*1.22, outer[1]), (sign*1.27, y), (x3,y)],
-                       [MplPath.MOVETO, MplPath.CURVE4, MplPath.CURVE4, MplPath.CURVE4])
-        ax.add_patch(PathPatch(path, facecolor='none', edgecolor=LEADER, lw=.7, capstyle='round', zorder=1))
-        ax.add_patch(Circle((x1, y1), 0.0045, fc=LEADER, ec='none', zorder=2))
-
-        ax.text(x3 + sign * 0.02, y, name,
-                ha='left' if side == 1 else 'right', va='center',
-                fontsize=label_font, color=TEXT, clip_on=False)
-
-# -----------------------------
-# Bottom panel / legend
-# -----------------------------
-panel = fig.add_axes([0.055, 0.045, 0.89, 0.21])
-panel.set_xlim(0, 1)
-panel.set_ylim(0, 1)
-panel.axis('off')
-panel.set_facecolor('white')
-
-panel.text(0.00, 0.95, 'Circular map tracks (outermost to innermost)',
-           fontsize=16, fontweight='bold', color=TEXT, va='top')
-
-track_rows = [
-    ('1', 'Genes — forward strand (+)', 'Features on the positive strand of the plotted sequence.'),
-    ('2', 'Genes — reverse strand (−)', 'Features on the negative strand; same feature colors as above.'),
-    ('3', 'GC content', f'(G+C)/(A+T+G+C); outward: above genome mean ({mean_gc:.2%}); inward: below mean.'),
-    ('4', 'GC skew', '(G−C)/(G+C); outward: positive (G>C); inward: negative (C>G).'),
-]
-row_y = [0.76, 0.57, 0.38, 0.19]
-
-for (num, title, desc), y in zip(track_rows, row_y):
-    panel.text(0.012, y, num, ha='center', va='center', fontsize=11, fontweight='bold', color='#333333',
-               bbox=dict(boxstyle='circle,pad=0.31', fc='#F2F3F5', ec='#C9CDD1', lw=0.8))
-    if num in ('1', '2'):
-        x0 = 0.05
-        for j, key in enumerate(['CDS', 'tRNA', 'rRNA', 'D-loop']):
-            panel.add_line(Line2D([x0 + j*0.013, x0 + 0.010 + j*0.013], [y, y],
-                                  lw=6, color=COLORS[key]))
-    elif num == '3':
-        panel.add_line(Line2D([0.051, 0.082], [y, y], lw=3.4, color=GRAY))
-    else:
-        panel.add_line(Line2D([0.051, 0.065], [y, y], lw=3.4, color=POS))
-        panel.add_line(Line2D([0.069, 0.083], [y, y], lw=3.4, color=NEG))
-
-    panel.text(0.105, y + 0.027, title, fontsize=12.4, fontweight='bold', color=TEXT, va='center')
-    panel.text(0.105, y - 0.037, desc, fontsize=10.2, color=TEXT, va='center')
-
-# feature color legend
-handles = [
-    Patch(facecolor=COLORS['CDS'], edgecolor='none', label='Protein-coding gene'),
-    Patch(facecolor=COLORS['tRNA'], edgecolor='none', label='tRNA'),
-    Patch(facecolor=COLORS['rRNA'], edgecolor='none', label='rRNA'),
-    Patch(facecolor=COLORS['D-loop'], edgecolor='none', label='Control region (D-loop)'),
-]
-panel.legend(handles=handles, ncol=4, loc='lower left', bbox_to_anchor=(0.0, -0.03),
-             frameon=False, fontsize=10.5, handlelength=1.6, columnspacing=1.6)
-
-fig.text(0.5, 0.020,
-         f'Composition tracks: non-overlapping {args.window} bp windows (last window may be shorter). Coordinates in kb.',
-         ha='center', fontsize=10.2, color=SUBTLE)
-fig.text(0.5, 0.005,
-         f'{source}. Circular representation; physical circularity not independently validated.',
-         ha='center', fontsize=9.5, color=SUBTLE)
+panel=fig.add_axes([.07,.045,.86,.135]); panel.axis('off')
+panel.text(0,.96,'Tracks  ·  outside → inside',fontsize=12,fontweight='bold',color=TEXT)
+panel.text(0,.72,'1   Forward strand (+)     2   Reverse strand (−)',fontsize=10.5,color=TEXT)
+panel.text(0,.51,'3   GC content  ·  deviation from genome mean     4   GC skew  ·  (G−C)/(G+C)',fontsize=10.5,color=TEXT)
+handles=[Patch(fc=COLORS[t],label=k) for t,k in [('CDS','Protein-coding'),('tRNA','tRNA'),('rRNA','rRNA'),('D-loop','Control region')]]
+handles += [Patch(fc=GRAY,label='GC content'),Patch(fc=POS,label='GC skew +'),Patch(fc=NEG,label='GC skew −')]
+panel.legend(handles=handles,loc='lower left',bbox_to_anchor=(0,0),ncol=4,frameon=False,fontsize=9.5,borderaxespad=0,columnspacing=1.4)
+fig.text(.5,.026,f'Non-overlapping {args.window} bp windows. Gene arrows indicate transcription orientation; control region has no arrow.',ha='center',fontsize=8.5,color=SUBTLE)
+fig.text(.5,.012,f'{source}. Circular representation; physical circularity not independently validated.',ha='center',fontsize=8.5,color=SUBTLE)
 
 # Save files
 for ext in ('pdf', 'svg', 'png'):
