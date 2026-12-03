@@ -6,8 +6,6 @@
 
 MitoGenomeMap is a lightweight Python visualization tool for producing circular mitochondrial genome maps with strand-specific gene tracks, nucleotide composition profiles and an explanatory legend. It runs locally, including on headless Linux servers, and exports editable vector graphics and high-resolution raster images.
 
-**Version 4.0.0** introduces directional gene arrows, radial color-coded labels and filled GC composition tracks.
-
 ![MitoGenomeMap v4 circular map example](assets/demo_v4.svg)
 
 *Figure 1. Vector preview of the v4 layout using the bundled synthetic sequence and annotations (16,500 bp). Gene arrows indicate strand orientation. The two inner composition tracks show centered GC content and GC skew. The SVG preview reproduces the v4 plotting geometry; run the quick demonstration below for the original Python-rendered PDF, SVG and PNG outputs. No biological sample data are included.*
