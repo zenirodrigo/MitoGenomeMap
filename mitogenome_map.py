@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Draw an improved mitochondrial genome circular map from existing FASTA + TSV annotation.
+"""Draw circular mitochondrial genome maps from annotated GenBank or FASTA plus TSV/GFF3.
 
-This version focuses on aesthetics and clarity only; it does not modify annotation.
+Supports GetOrganelle assemblies with independently supplied annotations. Does not assemble or annotate sequences.
 """
 import argparse
 import csv
 import math
 from collections import Counter
 from pathlib import Path
+from urllib.parse import unquote
+from io import StringIO
 
 import numpy as np
 from Bio import SeqIO
@@ -24,6 +26,8 @@ from matplotlib.path import Path as MplPath
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--input-dir', type=Path, default=Path('.'))
 parser.add_argument('--genbank', type=Path, help='Annotated single-record GenBank input (e.g. MitoHiFi final_mitogenome.gb)')
+parser.add_argument('--getorganelle', type=Path, help='GetOrganelle path_sequence FASTA, or output directory with exactly one such FASTA; requires external annotation')
+parser.add_argument('--gff3', type=Path, help='GFF3 annotation matching the selected FASTA (relative to --input-dir)')
 parser.add_argument('--species', help='Scientific name for the central label')
 parser.add_argument('--source', help='Annotation provenance for the figure footer')
 parser.add_argument('--out-dir', type=Path, default=Path('results'))
@@ -40,12 +44,124 @@ folder = args.out_dir
 folder.mkdir(parents=True, exist_ok=True)
 if args.dpi < 1:
     parser.error('--dpi must be positive')
+
+# Resolve GetOrganelle assembly input without guessing among alternative paths.
+if args.getorganelle is not None:
+    if args.fasta:
+        parser.error('--getorganelle replaces --fasta; do not supply both')
+    go = args.getorganelle
+    if go.is_dir():
+        candidates = sorted(go.glob('*.path_sequence.fasta'))
+        candidates = [p for p in candidates if p.is_file()]
+        if len(candidates) != 1:
+            parser.error(f'Found {len(candidates)} *.path_sequence.fasta files in {go}; '
+                         'select the intended assembly with --getorganelle /path/to/file.fasta')
+        go = candidates[0]
+    if not go.is_file():
+        parser.error(f'GetOrganelle FASTA not found: {go}')
+    args.fasta = str(go.resolve())
+    print('GetOrganelle assembly:', go)
+    if not any((args.genbank, args.table, args.gff3)):
+        parser.error('GetOrganelle FASTA contains sequence, not gene coordinates; '
+                     'supply --genbank, --gff3 or --table from an external annotation of this assembly')
+
+if sum(bool(x) for x in (args.genbank, args.table, args.gff3)) > 1:
+    parser.error('Choose exactly one annotation input: --genbank, --table or --gff3')
+
+def read_single_fasta(path):
+    try:
+        return SeqIO.read(path, 'fasta')
+    except ValueError as exc:
+        parser.error(f'Expected exactly one FASTA record in {path}: {exc}. '
+                     'Select a single reviewed mitogenome; do not concatenate scaffolds.')
+
+def read_gff3(path, record):
+    """Read simple, strand-specific GFF3 features on the exact FASTA record."""
+    rows, seen_ids, seen_cds_parents = [], set(), set()
+    parsed, parents, embedded = [], {}, []
+    in_fasta = False
+    aliases = {'cds': 'CDS', 'trna': 'tRNA', 'rrna': 'rRNA',
+               'd-loop': 'D-loop', 'd_loop': 'D-loop', 'control_region': 'D-loop',
+               'mitochondrial_control_region': 'D-loop'}
+    with path.open(encoding='utf-8') as handle:
+        for line_no, raw in enumerate(handle, 1):
+            line = raw.rstrip('\r\n')
+            if in_fasta:
+                embedded.append(raw)
+                continue
+            if line == '##FASTA':
+                in_fasta = True
+                continue
+            if not line or line.startswith('#'):
+                continue
+            fields = line.split('\t')
+            if len(fields) != 9:
+                parser.error(f'GFF3 line {line_no}: expected nine tab-separated fields')
+            seqid, _, typ, start, end, _, strand, _, attrs = fields
+            q = {}
+            if attrs != '.':
+                for item in attrs.split(';'):
+                    if not item:
+                        continue
+                    if '=' not in item:
+                        parser.error(f'GFF3 line {line_no}: attributes must use key=value syntax')
+                    key, val = item.split('=', 1)
+                    q[unquote(key)] = [unquote(x) for x in val.split(',')]
+            parsed.append((line_no, unquote(seqid), typ, start, end, strand, q))
+            if q.get('ID') and unquote(seqid) == record.id:
+                parents[q['ID'][0]] = q
+    if embedded:
+        matches = [r for r in SeqIO.parse(StringIO(''.join(embedded)), 'fasta') if r.id == record.id]
+        if len(matches) != 1 or str(matches[0].seq).upper() != str(record.seq).upper():
+            parser.error('Embedded GFF3 FASTA does not match the selected FASTA sequence')
+    def label(q, visited=None):
+        visited = set() if visited is None else visited
+        for key in ('gene', 'gene_name', 'Name', 'product', 'label'):
+            if q.get(key) and q[key][0]:
+                return q[key][0]
+        for parent in q.get('Parent', []):
+            if parent in parents and parent not in visited:
+                visited.add(parent)
+                inherited = label(parents[parent], visited)
+                if inherited:
+                    return inherited
+        return None
+    for line_no, seqid, typ, start, end, strand, q in parsed:
+        mapped = aliases.get(typ.lower())
+        if typ.lower() == 'regulatory':
+            description = ' '.join(q.get('regulatory_class', []) + q.get('Name', []) +
+                                   q.get('note', []) + q.get('product', [])).lower()
+            if 'control region' in description or 'control_region' in description:
+                mapped = 'D-loop'
+        if not mapped:
+            continue  # Do not double-plot gene, exon, or transcript parent rows.
+        if seqid != record.id:
+            parser.error(f'GFF3 line {line_no}: sequence ID {seqid!r} does not match FASTA ID {record.id!r}')
+        try:
+            s, e = int(start), int(end)
+        except ValueError:
+            parser.error(f'GFF3 line {line_no}: coordinates must be integers')
+        if not 1 <= s <= e <= len(record.seq):
+            parser.error(f'GFF3 line {line_no}: coordinates outside the FASTA or origin-spanning; review manually')
+        if strand not in ('+', '-'):
+            parser.error(f'GFF3 line {line_no}: expected explicit + or - strand; review annotation')
+        ids = q.get('ID', [])
+        if any(i in seen_ids for i in ids):
+            parser.error(f'GFF3 line {line_no}: repeated feature ID (multipart feature); review and use an explicit TSV')
+        seen_ids.update(ids)
+        if mapped == 'CDS':
+            pp = q.get('Parent', [])
+            if any(i in seen_cds_parents for i in pp):
+                parser.error(f'GFF3 line {line_no}: multipart CDS; review and use an explicit TSV')
+            seen_cds_parents.update(pp)
+        name = 'Control region' if mapped == 'D-loop' else (label(q) or (ids[0] if ids else mapped))
+        rows.append(dict(name=name, type=mapped, start=s, end=e, strand=strand))
+    return rows
+
 if args.genbank:
-    if args.table:
-        parser.error('--table cannot be combined with --genbank')
     rec = SeqIO.read(args.genbank, 'genbank')
     if args.fasta:
-        check = SeqIO.read(args.input_dir / args.fasta, 'fasta')
+        check = read_single_fasta(args.input_dir / args.fasta)
         if str(check.seq).upper() != str(rec.seq).upper():
             parser.error('FASTA and GenBank sequences differ in sequence or orientation')
     rows = []
@@ -68,17 +184,21 @@ if args.genbank:
         rows.append(dict(name=name, type=typ, start=int(feat.location.start)+1,
                          end=int(feat.location.end), strand='+' if strand == 1 else '-'))
 else:
-    if not args.fasta or not args.table:
-        parser.error('Provide --genbank or both --fasta and --table')
-    rec = SeqIO.read(args.input_dir / args.fasta, 'fasta')
-    with (args.input_dir / args.table).open(newline='') as f:
-        rows = list(csv.DictReader(f, delimiter='\t'))
+    if not args.fasta or not (args.table or args.gff3):
+        parser.error('Provide --genbank or both --fasta and --table (or --gff3)')
+    rec = read_single_fasta(args.input_dir / args.fasta)
+    if args.gff3:
+        rows = read_gff3(args.input_dir / args.gff3, rec)
+    else:
+        with (args.input_dir / args.table).open(newline='') as f:
+            rows = list(csv.DictReader(f, delimiter='\t'))
 if not rows:
     parser.error('No supported annotation features found')
 seq = str(rec.seq).upper()
 L = len(seq)
 species = args.species or rec.annotations.get('organism') or 'Mitochondrial genome'
-source = args.source or ('Input GenBank annotation' if args.genbank else 'Input TSV annotation')
+annotation_kind = 'GenBank' if args.genbank else ('GFF3' if args.gff3 else 'TSV')
+source = args.source or (('GetOrganelle assembly; external ' if args.getorganelle else 'Input ') + annotation_kind + ' annotation')
 
 # -----------------------------
 # Styling
