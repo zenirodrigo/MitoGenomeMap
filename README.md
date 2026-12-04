@@ -1,8 +1,8 @@
 # MitoGenomeMap
 
-**Circular mitochondrial genome visualization from MitoHiFi and other annotated mitogenomes.**
+**Circular mitochondrial genome visualization from MitoHiFi, GetOrganelle and other annotated mitogenomes.**
 
-![Version](https://img.shields.io/badge/version-4.0.0-83B5D2) ![Python](https://img.shields.io/badge/Python-3.10%2B-8FC7A3)
+![Version](https://img.shields.io/badge/version-4.1.0-83B5D2) ![Python](https://img.shields.io/badge/Python-3.10%2B-8FC7A3)
 
 MitoGenomeMap is a lightweight Python visualization tool for producing circular mitochondrial genome maps with strand-specific gene tracks, nucleotide composition profiles and an explanatory legend. It runs locally, including on headless Linux servers, and exports editable vector graphics and high-resolution raster images.
 
@@ -15,7 +15,8 @@ The [previous v3 schematic](assets/demo.svg) remains available for comparison.
 ## Features
 
 - Direct input from MitoHiFi's annotated GenBank output.
-- Alternative input: a nucleotide FASTA and a tab-separated annotation table.
+- Explicit GetOrganelle assembly input (`--getorganelle`), paired with an external GenBank, GFF3 or TSV annotation.
+- Alternative input: any single-record nucleotide FASTA with GFF3 or a tab-separated annotation table.
 - Separate forward (+) and reverse (−) gene tracks.
 - Distinct colors for CDS, tRNA, rRNA and annotated control regions.
 - Thick curved directional gene arrows, radial color-coded labels with angular spacing, and a compact four-track legend.
@@ -108,6 +109,39 @@ Control region	D-loop	15501	16500	+
 
 Coordinates and strand must correspond to the supplied FASTA, not a different reference genome. Do not copy coordinates across genomes without checking homology, orientation, indels and gene boundaries. If MitoHiFi failed to produce a GenBank annotation, a candidate FASTA by itself is **not sufficient** for gene plotting. Obtain and validate an annotation separately, then use Option A or B. Reference-guided feature projection is not implemented here.
 
+## Workflow with GetOrganelle
+
+![GetOrganelle assembly and external annotation workflow](assets/workflow_getorganelle.svg)
+
+[GetOrganelle](https://github.com/Kinggerm/GetOrganelle) assembles organellar genomes and exports candidate paths as FASTA files (for example, `animal_mt.K85.complete.graph1.1.path_sequence.fasta`). Its graph/contig labels are not a curated gene annotation. Select and validate the intended assembly, then annotate that exact sequence with a suitable external tool (e.g. MITOS2, MitoFinder or another mitochondrial annotator). For non-metazoan mitogenomes, select an annotator appropriate to the taxon. MitoGenomeMap does not run those tools or predict genes.
+
+### GetOrganelle + GFF3
+
+```bash
+python mitogenome_map.py \
+  --getorganelle /path/to/getorganelle/animal_mt.K85.complete.graph1.1.path_sequence.fasta \
+  --gff3 /path/to/annotation.gff3 \
+  --species "Genus species" \
+  --source "GetOrganelle assembly; external annotation" \
+  --out-dir results --prefix sample01
+```
+
+The GFF3 must use nine tab-separated columns, 1-based inclusive coordinates, explicit strand (+/-), and feature types CDS, tRNA, rRNA or an explicitly annotated control region. Gene/exon/transcript parent rows are not plotted. The FASTA record ID must exactly match the GFF3 sequence ID after percent decoding. If GFF3 contains embedded FASTA, that sequence is also compared exactly. Otherwise, matching sequence IDs and coordinate bounds are checked, but the sequence identity of the external annotation cannot be proven from coordinates alone. Keep the FASTA used by your annotator; do not rotate or reverse-complement the assembly afterward. Nonstandard annotation exports (e.g. BED, GTF, or exon-only GFF) must first be converted and reviewed as supported GFF3, GenBank or TSV. Multipart features require explicit manual review and TSV representation.
+
+### GetOrganelle + annotated GenBank
+
+```bash
+python mitogenome_map.py \
+  --getorganelle /path/to/getorganelle/animal_mt.K85.complete.graph1.1.path_sequence.fasta \
+  --genbank /path/to/annotated_mitogenome.gb \
+  --species "Genus species" \
+  --out-dir results --prefix sample01
+```
+
+This route checks exact nucleotide sequence equality between the selected assembly and GenBank. A curated TSV can also be supplied instead with `--table /path/to/genes.tsv` (same coordinates as the selected FASTA).
+
+You may pass a GetOrganelle output directory to `--getorganelle` if it contains exactly one `*.path_sequence.fasta` file at its top level. If multiple paths exist, explicitly select the reviewed candidate. Multi-record FASTA is rejected; do not concatenate scaffolds or assume a path is circular based only on its filename. If only an unannotated FASTA or assembly graph is available, obtain gene annotation first. The plot is not independent evidence of circularity.
+
 ## Quick demonstration
 
 Both example routes are fully offline. The included files are artificial and contain no unpublished sample data.
@@ -157,6 +191,8 @@ Ambiguous bases are excluded from the GC-content denominator. The last window ma
 | Option | Default / purpose |
 | --- | --- |
 | `--genbank` | Single-record annotated GenBank file |
+| `--getorganelle` | GetOrganelle FASTA or output directory with exactly one path_sequence FASTA; replaces `--fasta` |
+| `--gff3` | External GFF3 annotation with matching FASTA; alternative to GenBank or TSV |
 | `--fasta` | FASTA input or optional consistency check with GenBank |
 | `--table` | TSV feature annotation; requires FASTA |
 | `--input-dir` | `.`; base directory for relative FASTA/TSV paths |
@@ -195,6 +231,7 @@ The input files are not modified. PDF/SVG are preferred for editing and manuscri
 
 If you use this software, cite the repository (see `CITATION.cff`) and the upstream tools you used. This repository is not affiliated with MitoHiFi.
 
+- Jin JJ, Yu WB, Yang JB, et al. (2020). GetOrganelle: a fast and versatile toolkit for accurate de novo assembly of organelle genomes. *Genome Biology* 21, 241. https://doi.org/10.1186/s13059-020-02154-5
 - Uliano-Silva M, Ferreira JGRN, Krasheninnikova K, et al. (2023). MitoHiFi: a python pipeline for mitochondrial genome assembly from PacBio high fidelity reads. *BMC Bioinformatics* 24, 288. https://doi.org/10.1186/s12859-023-05385-y
 - Cock PJA, et al. (2009). Biopython: freely available Python tools for computational molecular biology and bioinformatics. *Bioinformatics* 25, 1422–1423. https://doi.org/10.1093/bioinformatics/btp163
 - Hunter JD (2007). Matplotlib: A 2D Graphics Environment. *Computing in Science & Engineering* 9, 90–95. https://doi.org/10.1109/MCSE.2007.55
