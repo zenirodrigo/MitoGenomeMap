@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="690" viewBox="0 0 780 690" role="img" aria-labelledby="title desc">
+<title id="title">GetOrganelle workflow</title><desc id="desc">GetOrganelle reads or assembly graph produce a selected FASTA. An external annotation provides gene coordinates. Both enter MitoGenomeMap, which outputs PDF, SVG and PNG.</desc>
+<rect width="780" height="690" rx="16" fill="white"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#263746" text-anchor="middle">
+<text x="390" y="40" font-size="23" font-weight="bold">Workflow with GetOrganelle</text>
+<g stroke="#718391" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M390 116 V144 M390 209 V238 M390 310 V338 M390 409 V442 M390 510 V542 M390 611 V635"/>
+</g><g fill="#718391">
+<path d="M384 137 L390 147 L396 137 Z"/><path d="M384 231 L390 241 L396 231 Z"/><path d="M384 331 L390 341 L396 331 Z"/><path d="M384 435 L390 445 L396 435 Z"/><path d="M384 535 L390 545 L396 535 Z"/><path d="M384 628 L390 638 L396 628 Z"/></g>
+<rect x="180" y="61" width="420" height="55" rx="13" fill="#eef2f6" stroke="#b5c3cf"/><text x="390" y="85" font-size="18" font-weight="bold">Illumina reads / assembly graph</text><text x="390" y="105" font-size="14">Select the appropriate organelle mode</text>
+<rect x="210" y="147" width="360" height="62" rx="13" fill="#deefe3" stroke="#8eb89b"/><text x="390" y="173" font-size="21" font-weight="bold">GetOrganelle</text><text x="390" y="195" font-size="14">Assembly and path export</text>
+<rect x="140" y="241" width="500" height="69" rx="13" fill="#e0edf5" stroke="#8db4cb"/><text x="390" y="267" font-size="18" font-weight="bold">Reviewed mitogenome FASTA</text><text x="390" y="289" font-size="15" font-family="monospace">*.path_sequence.fasta</text>
+<rect x="140" y="341" width="500" height="68" rx="13" fill="#f7ead5" stroke="#d4b47f"/><text x="390" y="368" font-size="18" font-weight="bold">External mitochondrial gene annotation</text><text x="390" y="391" font-size="14">MITOS2 / MitoFinder / appropriate annotator</text>
+<rect x="120" y="445" width="540" height="65" rx="13" fill="#eef2f6" stroke="#b5c3cf"/><text x="390" y="471" font-size="18" font-weight="bold">FASTA + matching annotation</text><text x="390" y="494" font-size="15">GFF3 / GenBank / curated TSV</text>
+<rect x="210" y="545" width="360" height="66" rx="13" fill="#e9e2f5" stroke="#aa97c9"/><text x="390" y="574" font-size="21" font-weight="bold">MitoGenomeMap</text><text x="390" y="596" font-size="14">Circular genome visualization</text>
+<rect x="245" y="638" width="290" height="42" rx="12" fill="#eef2f6" stroke="#b5c3cf"/><text x="390" y="665" font-size="19" font-weight="bold">PDF · SVG · PNG</text>
+</g></svg>
