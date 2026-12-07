@@ -4,7 +4,7 @@
 
 ![Version](https://img.shields.io/badge/version-4.1.0-83B5D2) ![Python](https://img.shields.io/badge/Python-3.10%2B-8FC7A3)
 
-MitoGenomeMap is a lightweight Python visualization tool for producing circular mitochondrial genome maps with strand-specific gene tracks, nucleotide composition profiles and an explanatory legend. It runs locally, including on headless Linux servers, and exports editable vector graphics and high-resolution raster images.
+MitoGenomeMap is a  Python visualization tool for producing circular mitochondrial genome maps with strand-specific gene tracks, nucleotide composition profiles and an explanatory legend. It runs locally, including on headless Linux servers, and exports editable vector graphics and high-resolution raster images.
 
 ![MitoGenomeMap v4 circular map example](assets/demo_v4.svg)
 
